@@ -390,6 +390,18 @@ int ossl_gcm_set_ctx_params(void *vctx, const OSSL_PARAM params[])
             ERR_raise(ERR_LIB_PROV, PROV_R_FAILED_TO_GET_PARAMETER);
             return 0;
         }
+#ifdef FIPS_MODULE
+        switch (ctx->tls_version) {
+        case 0x303:
+        case 0x304:
+        case 0xFEFD:
+        case 0xFEFC:
+            break;
+        default:
+            ctx->unapproved = 1;
+            break;
+        }
+#endif
         if (gcm_tls_iv_set_fixed(ctx, p.fixed->data, p.fixed->data_size) == 0) {
             ERR_raise(ERR_LIB_PROV, PROV_R_FAILED_TO_GET_PARAMETER);
             return 0;
