@@ -1120,6 +1120,9 @@ int EVP_CIPHER_CTX_ctrl(EVP_CIPHER_CTX *ctx, int type, int arg, void *ptr)
         params[0] = OSSL_PARAM_construct_octet_string(
             OSSL_CIPHER_PARAM_aead_mac_key, ptr, sz);
         break;
+    case EVP_CTRL_SET_TLS_VERSION:
+        params[0] = OSSL_PARAM_construct_uint(OSSL_CIPHER_PARAM_TLS_VERSION, ptr);
+        break;
     }
 
     if (set_params)
