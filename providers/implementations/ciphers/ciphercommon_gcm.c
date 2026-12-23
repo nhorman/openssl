@@ -76,6 +76,9 @@ static int gcm_init(void *vctx, const unsigned char *key, size_t keylen,
         }
         ctx->iv_gen_rand = 0;
         ctx->ivlen = ivlen;
+#ifdef FIPS_MODULE
+        ctx->tls_version = 0;
+#endif
         memcpy(ctx->iv, iv, ivlen);
         ctx->iv_state = IV_STATE_BUFFERED;
         ctx->iv_advanced = 0;
@@ -180,6 +183,9 @@ int ossl_gcm_get_ctx_params(void *vctx, OSSL_PARAM params[])
     PROV_GCM_CTX *ctx = (PROV_GCM_CTX *)vctx;
     size_t sz;
     struct ossl_cipher_gcm_get_ctx_params_st p;
+#ifdef FIPS_MODULE
+    uint32_t external_iv_ok = 0;
+#endif
 
     if (ctx == NULL || !ossl_cipher_gcm_get_ctx_params_decoder(params, &p))
         return 0;
@@ -277,9 +283,29 @@ int ossl_gcm_get_ctx_params(void *vctx, OSSL_PARAM params[])
      * Approved tag lengths are 4, 8, and 12 through 16 bytes.
      * For encryption, retrieving the tag at an unapproved length makes the
      * operation unapproved.
+     * NOTE: FIPS-140-3 I.G. C.H grants an exception for TLS to use externally
+     * generated IV's in an approved manner, so check for that here
      */
+#ifdef FIPS_MODULE
+    switch(ctx->tls_version) {
+        case 0x303:
+        case 0x304:
+        case 0xFEFD:
+        case 0xFEFC:
+            external_iv_ok = 1;
+            break;
+        default:
+            external_iv_ok = 0;
+            break;
+    }
+    /*
+     * if we randomly generated an iv, the above is irrelevant
+     */
+    external_iv_ok |= ctx->iv_gen_rand;
+#endif
+
     if (!OSSL_FIPS_IND_GET_PARAM_CONDITIONAL(p.ind,
-            (!ctx->enc || ctx->iv_gen_rand)
+            (!ctx->enc || external_iv_ok)
                 && gcm_fips_taglen_approved(ctx->taglen)
                 && !ctx->unapproved))
         return 0;
@@ -303,6 +329,13 @@ int ossl_gcm_set_ctx_params(void *vctx, const OSSL_PARAM params[])
 
     if (ctx == NULL || !ossl_cipher_gcm_set_ctx_params_decoder(params, &p))
         return 0;
+
+    if (p.tlsver != NULL) {
+        if (!OSSL_PARAM_get_uint(p.tlsver, &ctx->tls_version)) {
+            ERR_raise(ERR_LIB_PROV, PROV_R_FAILED_TO_GET_PARAMETER);
+            return 0;
+        }
+    }
 
     if (p.tag != NULL) {
         vp = tag;

@@ -77,6 +77,7 @@ typedef struct prov_gcm_ctx_st {
     unsigned int iv_gen : 1; /* It is OK to generate IVs */
     unsigned int iv_advanced : 1; /* iv holds the next generated IV */
     unsigned int unapproved : 1; /* All operations report unapproved until the next init */
+    uint32_t tls_version; /* TLS version this cipher is used with, 0 for none */
 
     unsigned char iv[GCM_IV_MAX_SIZE]; /* Buffer to use for IV's */
     unsigned char buf[AES_BLOCK_SIZE]; /* Buffer of partial blocks processed via update calls */

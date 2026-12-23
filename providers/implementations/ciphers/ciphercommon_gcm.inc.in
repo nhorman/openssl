@@ -32,4 +32,5 @@ use OpenSSL::paramnames qw(produce_param_decoder);
           ['OSSL_CIPHER_PARAM_AEAD_TLS1_AAD',        'aad',   'octet_string'],
           ['OSSL_CIPHER_PARAM_AEAD_TLS1_IV_FIXED',   'fixed', 'octet_string'],
           ['OSSL_CIPHER_PARAM_AEAD_TLS1_SET_IV_INV', 'inviv', 'octet_string'],
+          ['OSSL_CIPHER_PARAM_TLS_VERSION',          'tlsver', 'uint'],
          )); -}
