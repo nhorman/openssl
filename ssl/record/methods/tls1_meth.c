@@ -101,6 +101,9 @@ static int tls1_set_crypto_state(OSSL_RECORD_LAYER *rl, int level,
 
     if (EVP_CIPHER_get_mode(ciph) == EVP_CIPH_GCM_MODE) {
         if (!EVP_CipherInit_ex(ciph_ctx, ciph, NULL, key, NULL, enc)
+            || EVP_CIPHER_CTX_ctrl(ciph_ctx, EVP_CTRL_SET_TLS_VERSION,
+                   sizeof(int), &rl->version)
+                <= 0
             || EVP_CIPHER_CTX_ctrl(ciph_ctx, EVP_CTRL_GCM_SET_IV_FIXED,
                    (int)ivlen, iv)
                 <= 0) {
