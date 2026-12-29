@@ -949,6 +949,8 @@ int PEM_read_bio_ex(BIO *bp, char **name_out, char **header,
     int len, taillen, headerlen, ret = 0;
     BUF_MEM *buf_mem;
 
+    BIO_set_flags(bp, BIO_FLAGS_HONOR_CRONLY_PEM);
+
     *len_out = 0;
     *name_out = *header = NULL;
     *data = NULL;
@@ -1023,6 +1025,7 @@ out_free:
     PEM_FREE(*data, flags, 0);
     *data = NULL;
 end:
+    BIO_clear_flags(bp, BIO_FLAGS_HONOR_CRONLY_PEM);
     EVP_ENCODE_CTX_free(ctx);
     PEM_FREE(name, flags, 0);
     BIO_free(headerB);

@@ -103,6 +103,7 @@ extern "C" {
 #define BIO_CTRL_WPENDING 13 /* opt - number of bytes still to write */
 #define BIO_CTRL_SET_CALLBACK 14 /* opt - set callback function */
 #define BIO_CTRL_GET_CALLBACK 15 /* opt - set callback function */
+#define BIO_CTRL_HONOR_CRONLY_PEM 16 /* opt - expect that input data may be \r encoded */
 
 #define BIO_CTRL_PEEK 29 /* BIO_f_buffer special */
 #define BIO_CTRL_SET_FILENAME 30 /* BIO_s_file special */
@@ -253,6 +254,10 @@ extern "C" {
 #define BIO_FLAGS_MEM_RDONLY 0x200
 #define BIO_FLAGS_NONCLEAR_RST 0x400
 #define BIO_FLAGS_IN_EOF 0x800
+
+/* the BIO FLAGS values 0x1000 to 0x8000 are reserved for internal KTLS flags */
+
+#define BIO_FLAGS_HONOR_CRONLY_PEM 0x10000
 
 typedef union bio_addr_st BIO_ADDR;
 typedef struct bio_addrinfo_st BIO_ADDRINFO;

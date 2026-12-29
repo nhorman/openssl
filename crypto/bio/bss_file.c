@@ -370,13 +370,20 @@ static long file_ctrl(BIO *b, int cmd, long num, void *ptr)
     case BIO_CTRL_DUP:
         ret = 1;
         break;
-
+    case BIO_CTRL_HONOR_CRONLY_PEM:
+        ret = 1;
+        if (num != 0)
+            BIO_set_flags(b, BIO_FLAGS_HONOR_CRONLY_PEM);
+        else
+            BIO_clear_flags(b, BIO_FLAGS_HONOR_CRONLY_PEM);
+        break;
     case BIO_CTRL_WPENDING:
     case BIO_CTRL_PENDING:
     case BIO_CTRL_PUSH:
     case BIO_CTRL_POP:
     default:
         ret = 0;
+
         break;
     }
     return ret;
@@ -385,7 +392,10 @@ static long file_ctrl(BIO *b, int cmd, long num, void *ptr)
 static int file_gets(BIO *bp, char *buf, int size)
 {
     int ret = 0;
+    int idx = 0;
+    int cr_seen = 0;
 
+    memset(buf, 0, size);
     buf[0] = '\0';
     if (bp->flags & BIO_FLAGS_UPLINK_INTERNAL) {
         if (!UP_fgets(buf, size, bp->ptr))
@@ -394,8 +404,53 @@ static int file_gets(BIO *bp, char *buf, int size)
         if (!fgets(buf, size, (FILE *)bp->ptr))
             goto err;
     }
+
     if (buf[0] != '\0')
         ret = (int)strlen(buf);
+
+    /*
+     * If we're:
+     * a) honoring CRONLY PEM files AND
+     * b) Actually have a buffer with characters in it AND
+     * c) The byte before the null terminator isn't a newline
+     *
+     * Then we have to check the buffer for \r that isn't followed by a newline
+     * and replace it
+     */
+    if (bp->flags & BIO_FLAGS_HONOR_CRONLY_PEM && ret != 0) {
+        for (idx = 0; idx < ret; idx++) {
+            /*
+             * Scan the buffer looking for \r which is _not_
+             * followed by a \n.  If we find such a case, then
+             * this file is an old mac style PEM file which only has
+             * carridge return newline separators.  RFC 7468 says we have to
+             * accept this, so trim the buffer to that point and rewind the
+             * FILE to put back the extra data
+             */
+            if (buf[idx] == '\r') {
+                cr_seen = 1;
+                continue;
+            }
+            if (buf[idx] != '\n' && cr_seen == 1) {
+                /* transform the \r to a \n so the caller understands it */
+                buf[idx-1] = '\n';
+                /* terminate the buffer at the point we saw the following character */
+                buf[idx] = '\0'; 
+                /* rewind the file to the length of the buffer - the data we are consuming */
+                if (bp->flags & BIO_FLAGS_UPLINK_INTERNAL) {
+                    if (UP_fseek(bp->ptr, idx - ret, 1) == -1)
+                        goto err;
+                } else {
+                    if (fseek(bp->ptr, idx - ret, 1) == -1)
+                        goto err;
+                }
+                /* and re-adjust the buffer size */
+                ret = strlen(buf);
+                /* and exit the loop */
+                break;
+            }
+        }
+    }
 err:
     return ret;
 }

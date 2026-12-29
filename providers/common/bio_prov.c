@@ -180,7 +180,16 @@ static long bio_core_ctrl(BIO *bio, int cmd, long num, void *ptr)
 
 static int bio_core_gets(BIO *bio, char *buf, int size)
 {
-    return ossl_prov_bio_gets(BIO_get_data(bio), buf, size);
+    int ret;
+
+    if (BIO_get_flags(bio) & BIO_FLAGS_HONOR_CRONLY_PEM) {
+        ret = ossl_prov_bio_ctrl(BIO_get_data(bio), BIO_CTRL_HONOR_CRONLY_PEM, 1, NULL);
+        if (ret != 1)
+            return ret;
+    }
+    ret = ossl_prov_bio_gets(BIO_get_data(bio), buf, size);
+    ossl_prov_bio_ctrl(BIO_get_data(bio), BIO_CTRL_HONOR_CRONLY_PEM, 0, NULL);
+    return ret;
 }
 
 static int bio_core_puts(BIO *bio, const char *str)

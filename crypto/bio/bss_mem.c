@@ -336,6 +336,13 @@ static long mem_ctrl(BIO *b, int cmd, long num, void *ptr)
     case BIO_CTRL_FLUSH:
         ret = 1;
         break;
+    case BIO_CTRL_HONOR_CRONLY_PEM:
+        ret = 1;
+        if (num != 0)
+            BIO_set_flags(b, BIO_FLAGS_HONOR_CRONLY_PEM);
+        else
+            BIO_clear_flags(b, BIO_FLAGS_HONOR_CRONLY_PEM);
+        break;
     case BIO_CTRL_PUSH:
     case BIO_CTRL_POP:
     default:
@@ -352,6 +359,7 @@ static int mem_gets(BIO *bp, char *buf, int size)
     char *p;
     BIO_BUF_MEM *bbm = (BIO_BUF_MEM *)bp->ptr;
     BUF_MEM *bm = bbm->readp;
+    int cr_seen = -1;
 
     if (bp->flags & BIO_FLAGS_MEM_RDONLY)
         bm = bbm->buf;
@@ -365,9 +373,21 @@ static int mem_gets(BIO *bp, char *buf, int size)
     }
     p = bm->data;
     for (i = 0; i < j; i++) {
+        if (bp->flags & BIO_FLAGS_HONOR_CRONLY_PEM) {
+            if (p[i] == '\r') {
+                cr_seen = i + 1;
+                continue;
+            }
+        }
         if (p[i] == '\n') {
             i++;
             break;
+        }
+        if (bp->flags & BIO_FLAGS_HONOR_CRONLY_PEM) {
+            if (cr_seen != -1) {
+                i = cr_seen;
+                break;
+            }
         }
     }
 
@@ -377,8 +397,11 @@ static int mem_gets(BIO *bp, char *buf, int size)
      */
 
     i = mem_read(bp, buf, i);
+    if ((bp->flags & BIO_FLAGS_HONOR_CRONLY_PEM) && cr_seen != -1)
+        buf[cr_seen - 1] = '\n';
     if (i > 0)
         buf[i] = '\0';
+
     ret = i;
     return ret;
 }
