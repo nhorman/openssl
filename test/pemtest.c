@@ -197,12 +197,92 @@ err:
     return ret;
 }
 
+static int test_cronly_pem(void)
+{
+    BIO *b = NULL, *b2 = NULL;
+    int rc = 0;
+    char *name = NULL;
+    char *header = NULL;
+    unsigned char *data = NULL;
+    char *nlname = NULL;
+    char *nlheader = NULL;
+    unsigned char *nldata = NULL;
+    long len = 0;
+    long nllen = 0;
+    static char *cronlypem = "-----BEGIN CERTIFICATE-----\r"
+                             "MIICLDCCAdKgAwIBAgIBADAKBggqhkjOPQQDAjB9MQswCQYDVQQGEwJCRTEPMA0G\r"
+                             "A1UEChMGR251VExTMSUwIwYDVQQLExxHbnVUTFMgY2VydGlmaWNhdGUgYXV0aG9y\r"
+                             "aXR5MQ8wDQYDVQQIEwZMZXV2ZW4xJTAjBgNVBAMTHEdudVRMUyBjZXJ0aWZpY2F0\r"
+                             "ZSBhdXRob3JpdHkwHhcNMTEwNTIzMjAzODIxWhcNMTIxMjIyMDc0MTUxWjB9MQsw\r"
+                             "CQYDVQQGEwJCRTEPMA0GA1UEChMGR251VExTMSUwIwYDVQQLExxHbnVUTFMgY2Vy\r"
+                             "dGlmaWNhdGUgYXV0aG9yaXR5MQ8wDQYDVQQIEwZMZXV2ZW4xJTAjBgNVBAMTHEdu\r"
+                             "dVRMUyBjZXJ0aWZpY2F0ZSBhdXRob3JpdHkwWTATBgcqhkjOPQIBBggqhkjOPQMB\r"
+                             "BwNCAARS2I0jiuNn14Y2sSALCX3IybqiIJUvxUpj+oNfzngvj/Niyv2394BWnW4X\r"
+                             "uQ4RTEiywK87WRcWMGgJB5kX/t2no0MwQTAPBgNVHRMBAf8EBTADAQH/MA8GA1Ud\r"
+                             "DwEB/wQFAwMHBgAwHQYDVR0OBBYEFPC0gf6YEr+1KLlkQAPLzB9mTigDMAoGCCqG\r"
+                             "SM49BAMCA0gAMEUCIDGuwD1KPyG+hRf88MeyMQcqOFZD0TbVleF+UsAGQ4enAiEA\r"
+                             "l4wOuDwKQa+upc8GftXE2C//4mKANBC6It01gUaTIpo=\r"
+                             "-----END CERTIFICATE-----\r";
+    static char *newlpem = "-----BEGIN CERTIFICATE-----\n"
+                           "MIICLDCCAdKgAwIBAgIBADAKBggqhkjOPQQDAjB9MQswCQYDVQQGEwJCRTEPMA0G\n"
+                           "A1UEChMGR251VExTMSUwIwYDVQQLExxHbnVUTFMgY2VydGlmaWNhdGUgYXV0aG9y\n"
+                           "aXR5MQ8wDQYDVQQIEwZMZXV2ZW4xJTAjBgNVBAMTHEdudVRMUyBjZXJ0aWZpY2F0\n"
+                           "ZSBhdXRob3JpdHkwHhcNMTEwNTIzMjAzODIxWhcNMTIxMjIyMDc0MTUxWjB9MQsw\n"
+                           "CQYDVQQGEwJCRTEPMA0GA1UEChMGR251VExTMSUwIwYDVQQLExxHbnVUTFMgY2Vy\n"
+                           "dGlmaWNhdGUgYXV0aG9yaXR5MQ8wDQYDVQQIEwZMZXV2ZW4xJTAjBgNVBAMTHEdu\n"
+                           "dVRMUyBjZXJ0aWZpY2F0ZSBhdXRob3JpdHkwWTATBgcqhkjOPQIBBggqhkjOPQMB\n"
+                           "BwNCAARS2I0jiuNn14Y2sSALCX3IybqiIJUvxUpj+oNfzngvj/Niyv2394BWnW4X\n"
+                           "uQ4RTEiywK87WRcWMGgJB5kX/t2no0MwQTAPBgNVHRMBAf8EBTADAQH/MA8GA1Ud\n"
+                           "DwEB/wQFAwMHBgAwHQYDVR0OBBYEFPC0gf6YEr+1KLlkQAPLzB9mTigDMAoGCCqG\n"
+                           "SM49BAMCA0gAMEUCIDGuwD1KPyG+hRf88MeyMQcqOFZD0TbVleF+UsAGQ4enAiEA\n"
+                           "l4wOuDwKQa+upc8GftXE2C//4mKANBC6It01gUaTIpo=\n"
+                           "-----END CERTIFICATE-----\n";
+
+    b = BIO_new_mem_buf(cronlypem, strlen(cronlypem));
+
+    if (!TEST_ptr(b))
+        goto err;
+
+    b2 = BIO_new_mem_buf(newlpem, strlen(newlpem));
+
+    if (!TEST_ptr(b2))
+        goto err;
+
+    if (!TEST_int_eq(PEM_read_bio(b, &name, &header, &data, &len), 1))
+        goto err;
+
+    if (!TEST_int_eq(PEM_read_bio(b2, &nlname, &nlheader, &nldata, &nllen), 1))
+        goto err;
+
+    if (!TEST_int_eq(len, nllen))
+        goto err;
+
+    if (!TEST_str_eq(name, nlname))
+        goto err;
+
+    if (!TEST_mem_eq(data, len, nldata, nllen))
+        goto err;
+
+    rc = 1;
+err:
+    OPENSSL_free(data);
+    OPENSSL_free(nldata);
+    OPENSSL_free(name);
+    OPENSSL_free(nlname);
+    OPENSSL_free(header);
+    OPENSSL_free(nlheader);
+    BIO_free(b);
+    BIO_free(b2);
+    return rc;
+}
+
 int setup_tests(void)
 {
     if (!TEST_ptr(pemfile = test_get_argument(0)))
         return 0;
     ADD_ALL_TESTS(test_b64, OSSL_NELEM(b64_pem_data));
     ADD_TEST(test_invalid);
+    ADD_TEST(test_cronly_pem);
     ADD_TEST(test_cert_key_cert);
 #ifndef OPENSSL_NO_ML_DSA
     ADD_TEST(test_key_after_other_block_stale_error);
